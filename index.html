@@ -615,7 +615,7 @@ label.fld{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.
   <div class="modal" style="width:560px">
     <div class="mh"><span>Buscar / Pendientes</span><button class="btn btn-sm btn-ghost" onclick="closeSearch()">×</button></div>
     <div class="mb">
-      <input id="srch-input" placeholder="Buscar en notas y tareas (texto, categoría o fecha)…" oninput="renderSearch()">
+      <input id="srch-input" placeholder="Buscar en notas, tareas y tablón (texto, categoría o fecha)…" oninput="renderSearch()">
       <label style="display:flex;align-items:center;gap:7px;margin:10px 0 4px;font-size:12px;color:var(--text)"><input type="checkbox" id="srch-pend" checked style="width:auto" onchange="renderSearch()"> Solo sin concluir (pendientes)</label>
       <div id="srch-results" style="max-height:56vh;overflow:auto;margin-top:6px"></div>
     </div>
@@ -1625,12 +1625,19 @@ function renderSearch(){ const q=(document.getElementById('srch-input').value||'
   const taskRes=[]; Object.entries(DB.tasks).forEach(([ds,d])=>{ ['pase','tickets'].forEach(k=>{ (d[k]||[]).forEach(t=>{
     if(pend&&t.done)return; if(q){ if(!((t.txt||'').toLowerCase().includes(q)||(t.note||'').toLowerCase().includes(q)||ds.includes(q)))return; } taskRes.push({ds,k,t}); }); }); });
   taskRes.sort((a,b)=>b.ds.localeCompare(a.ds));
+  const tbRes=[]; if(q){ DB.tablon.forEach(c=>{ (c.items||[]).forEach(it=>{
+    const hay=((c.title||'')+' '+(it.nombre||'')+' '+(it.tel||'')+' '+(it.titulo||'')+' '+tbPlain(it.texto||'')).toLowerCase();
+    if(hay.includes(q)) tbRes.push({c,it}); }); }); }
   let h='<div class="sec-h" style="margin-top:0">Notas ('+notes.length+')</div>';
   h+= notes.length? notes.map(n=>{ const dt=n.general?'General':fmtDMY(n.fecha);
     const tg=(n.cats||[]).map(id=>{ const c=catById(id); if(!c)return ''; return '<span class="ntag" style="background:'+c.color+';color:'+(contrastText(c.color)||'#111')+'">'+esc(c.name)+'</span>'; }).join('');
     return '<div class="srch-item" onclick="jumpDay(\''+(n.fecha||selDate)+'\')"><div class="srch-meta">'+dt+(n.concluida?' · concluida':'')+'</div><div class="srch-tx">'+esc(noteText(n).slice(0,140))+'</div>'+(tg?'<div class="ntags">'+tg+'</div>':'')+'</div>'; }).join('') : '<div class="empty">Ninguna.</div>';
   h+='<div class="sec-h">Tareas ('+taskRes.length+')</div>';
   h+= taskRes.length? taskRes.map(r=>'<div class="srch-item" onclick="jumpDay(\''+r.ds+'\')"><div class="srch-meta">'+fmtDMY(r.ds)+' · '+(r.k==='pase'?'Pase de turno':'Tickets')+(r.t.done?' · hecha':'')+'</div><div class="srch-tx'+(r.t.done?' done':'')+'">'+esc(r.t.txt)+(r.t.note?' — '+esc(r.t.note):'')+'</div></div>').join('') : '<div class="empty">Ninguna.</div>';
+  if(q){ h+='<div class="sec-h">Tablón ('+tbRes.length+')</div>';
+    h+= tbRes.length? tbRes.map(r=>{ const tipo=r.c.type==='contactos'?'Contacto':(r.c.type==='textos'?'Texto':'Nota');
+      const sub=r.c.type==='contactos'?(r.it.tel||''):tbPlain(r.it.texto).slice(0,120);
+      return '<div class="srch-item" onclick="closeSearch();tbOpenItem(\''+r.c.id+'\',\''+r.it.id+'\')"><div class="srch-meta">'+esc(r.c.title)+' · '+tipo+'</div><div class="srch-tx">'+esc(tbItemLabel(r.c,r.it))+(sub?' — '+esc(sub):'')+'</div></div>'; }).join('') : '<div class="empty">Ninguno.</div>'; }
   document.getElementById('srch-results').innerHTML=h; }
 
 /* ===== Calculadora de precios (neto(s) · margen % sobre neto · PVP) ===== */
