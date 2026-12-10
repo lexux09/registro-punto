@@ -244,14 +244,11 @@ label.fld{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.
 .menubar{position:sticky;top:0;z-index:150;display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;background:var(--white);border:1px solid var(--border);box-shadow:var(--shadow);padding:8px 12px;margin-bottom:14px;border-radius:10px}
 .menu-grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 /* ===== filas nuevas ===== */
-.main-layout{display:grid;grid-template-columns:minmax(0,1fr) 875px;gap:16px;align-items:start}
-.main-left{display:flex;flex-direction:column;gap:16px;min-width:0}
-.col-work{display:flex;flex-direction:column;gap:16px;min-width:0}
-.notes-col{position:sticky;top:60px;max-height:calc(100vh - 72px);overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:14px;min-width:0;padding-right:3px}
-.notes-col::-webkit-scrollbar{width:8px}
-.notes-col::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px}
+.main-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.col-left,.col-right{display:flex;flex-direction:column;gap:16px;min-width:0}
 .main-layout .card{margin-bottom:0}
-@media(max-width:1250px){.main-layout{grid-template-columns:1fr}.notes-col{position:static;max-height:none;overflow:visible}}
+.menu-name{font-size:14px;font-weight:700;letter-spacing:.02em;margin-right:8px;white-space:nowrap}
+@media(max-width:900px){.main-layout{grid-template-columns:1fr}}
 /* ===== tablón ===== */
 .tb-card{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--white);box-shadow:var(--shadow)}
 .tb-head{display:flex;align-items:center;gap:6px}
@@ -365,28 +362,26 @@ label.fld{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.
   <!-- ===== MENÚ SUPERIOR ===== -->
   <div class="menubar">
     <div class="menu-grp">
+      <span class="menu-name">Bruno Vinicius</span>
       <button class="btn btn-sm btn-dark" onclick="goToday()" style="font-weight:700">HOY · MES ACTUAL</button>
       <button class="btn btn-sm" onclick="openNoteEditor()">✎ Escribir nota</button>
       <button class="btn btn-sm" onclick="openSearch()">Buscar / Pendientes</button>
       <button class="btn btn-sm" onclick="openCalc()">Calculadora</button>
+      <button class="btn btn-sm" onclick="openTablon()">Tablón</button>
       <button class="btn btn-sm" onclick="openArchive()">Notas archivadas</button>
     </div>
     <div class="menu-grp">
+      <span class="tb-status"><span class="st" id="sync-st" title="Sincronización">Local</span> · <span class="st" id="save-st">Guardado local activo</span></span>
       <button class="btn btn-sm" id="theme-btn" onclick="toggleTheme()">Modo oscuro</button>
-      <button class="btn btn-sm" onclick="exportDB()">Exportar</button>
-      <button class="btn btn-sm" onclick="document.getElementById('imp').click()">Importar</button>
-      <input type="file" id="imp" accept="application/json" style="display:none" onchange="importDB(this)">
     </div>
   </div>
-  <!-- ===== BANDA SUPERIOR ===== -->
-  <div class="topband">
-    <!-- Identidad + Resumen del mes (fusionados) -->
-    <div class="card tb-main">
-      <div class="tb-idrow">
-        <div class="idbox"><h1>Bruno Vinicius</h1><span class="who">baraujo@viajesparati.com</span></div>
-        <div class="tb-status"><span class="st" id="sync-st" title="Sincronización">Local</span> · <span class="st" id="save-st">Guardado local activo</span></div>
-      </div>
-      <div class="tb-sep"></div>
+
+  <!-- ===== CUERPO: izquierda (datos · botones · horario) · derecha (tareas · notas) ===== -->
+  <div class="main-layout">
+  <!-- COLUMNA IZQUIERDA -->
+  <div class="col-left">
+    <!-- Resumen del mes (datos) -->
+    <div class="card">
       <div class="tb-reshead"><h2>Resumen del mes</h2>
         <div class="wk-nav" style="margin:0 0 0 auto">
           <button class="btn btn-sm" onclick="resShift(-1)">‹</button>
@@ -401,11 +396,7 @@ label.fld{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.
       <div class="tb-links-head"><h2>Botones</h2><button class="addlink" title="Añadir botón" onclick="openLinkAdd()">+</button><button class="btn btn-sm" onclick="openCats('link')" style="margin-left:auto">Categorías</button></div>
       <div class="links-bar" id="links-bar"></div>
     </div>
-  </div>
-
-  <!-- ===== CUERPO: izquierda (trabajo) · derecha (columna fija de notas) ===== -->
-  <div class="main-layout">
-  <div class="main-left">
+    <!-- Horario -->
     <div class="card">
       <h2>Horario de trabajo</h2>
       <div class="wk-nav">
@@ -425,69 +416,59 @@ label.fld{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.
       <div class="monthhdr" id="monthhdr" style="display:none"><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span></div>
       <div class="weekgrid" id="weekgrid"></div>
     </div>
-    <div class="col-work">
-      <!-- TAREAS DE HOY -->
-      <div class="card">
-        <h2>Tareas de hoy</h2>
-        <div class="datenav">
-          <button class="btn btn-sm" onclick="shiftDay(-1)">‹</button>
-          <div class="d" id="tk-date"></div>
-          <button class="btn btn-sm" onclick="shiftDay(1)">›</button>
-          <span class="badge" id="tk-badge" style="display:none">HOY</span>
-          <span class="spacer" style="flex:1"></span>
-          <button class="btn btn-sm" onclick="bringYesterday()" title="Traer pendientes del día anterior">Pendientes de ayer</button>
-        </div>
-        <!-- Producción del día -->
-        <div class="prod" id="prod-day"></div>
-        <div class="tkwrap">
-          <div class="tk-col" style="margin-bottom:16px">
-            <h3>Pase de turno <span class="cnt" id="cnt-pase"></span></h3>
-            <div class="add-row">
-              <select id="sel-pase" onchange="paseSelChange()"></select>
-              <button class="btn btn-red btn-sm" onclick="addPase()">+</button>
-            </div>
-            <input id="in-pase-otro" style="display:none;margin-bottom:10px" placeholder="Escribe la tarea…" onkeydown="if(event.key==='Enter')addPase()">
-            <div id="list-pase"></div>
-          </div>
-          <div class="tk-col">
-            <h3>Tickets <span class="cnt" id="cnt-tickets"></span></h3>
-            <div class="add-row">
-              <select id="sel-ticket" onchange="ticketSelChange()"></select>
-              <button class="btn btn-red btn-sm" onclick="addTicket()">+</button>
-            </div>
-            <input id="in-ticket-otro" style="display:none;margin-bottom:10px" placeholder="Escribe el ticket…" onkeydown="if(event.key==='Enter')addTicket()">
-            <div id="list-tickets"></div>
-          </div>
-        </div>
-        <div class="sec-h" onclick="toggleTrash()">Papelera de tareas (<span id="c-ttrash">0</span>) ▾</div>
-        <div class="hint" style="margin:2px 0 6px">Se vacía al final del día. Recupera lo que quieras conservar antes.</div>
-        <div id="task-trash" style="display:none"></div>
-      </div>
-    </div>
-  </div><!-- /main-left -->
+  </div><!-- /col-left -->
 
-  <!-- Columna fija (sticky) solo para notas -->
-  <aside class="notes-col">
+  <!-- COLUMNA DERECHA -->
+  <div class="col-right">
+    <!-- TAREAS DE HOY -->
     <div class="card">
-      <h2>Notas del día <span class="hint" id="daynotes-date" style="margin-left:6px"></span></h2>
-      <div class="note-list drop-zone" id="day-notes" ondragover="noteContOver(event)" ondragleave="this.classList.remove('dz-over')" ondrop="noteDropContainer(event,false)"></div>
+      <h2>Tareas de hoy</h2>
+      <div class="datenav">
+        <button class="btn btn-sm" onclick="shiftDay(-1)">‹</button>
+        <div class="d" id="tk-date"></div>
+        <button class="btn btn-sm" onclick="shiftDay(1)">›</button>
+        <span class="badge" id="tk-badge" style="display:none">HOY</span>
+        <span class="spacer" style="flex:1"></span>
+        <button class="btn btn-sm" onclick="bringYesterday()" title="Traer pendientes del día anterior">Pendientes de ayer</button>
+      </div>
+      <!-- Producción del día -->
+      <div class="prod" id="prod-day"></div>
+      <div class="tkwrap">
+        <div class="tk-col" style="margin-bottom:16px">
+          <h3>Pase de turno <span class="cnt" id="cnt-pase"></span></h3>
+          <div class="add-row">
+            <select id="sel-pase" onchange="paseSelChange()"></select>
+            <button class="btn btn-red btn-sm" onclick="addPase()">+</button>
+          </div>
+          <input id="in-pase-otro" style="display:none;margin-bottom:10px" placeholder="Escribe la tarea…" onkeydown="if(event.key==='Enter')addPase()">
+          <div id="list-pase"></div>
+        </div>
+        <div class="tk-col">
+          <h3>Tickets <span class="cnt" id="cnt-tickets"></span></h3>
+          <div class="add-row">
+            <select id="sel-ticket" onchange="ticketSelChange()"></select>
+            <button class="btn btn-red btn-sm" onclick="addTicket()">+</button>
+          </div>
+          <input id="in-ticket-otro" style="display:none;margin-bottom:10px" placeholder="Escribe el ticket…" onkeydown="if(event.key==='Enter')addTicket()">
+          <div id="list-tickets"></div>
+        </div>
+      </div>
+      <div class="sec-h" onclick="toggleTrash()">Papelera de tareas (<span id="c-ttrash">0</span>) ▾</div>
+      <div class="hint" style="margin:2px 0 6px">Se vacía al final del día. Recupera lo que quieras conservar antes.</div>
+      <div id="task-trash" style="display:none"></div>
     </div>
+    <!-- NOTAS GENERALES -->
     <div class="card">
       <h2>Notas generales</h2>
       <div id="gen-tagbar"></div>
       <div class="note-list drop-zone" id="gen-pend" ondragover="noteContOver(event)" ondragleave="this.classList.remove('dz-over')" ondrop="noteDropContainer(event,true)"></div>
     </div>
+    <!-- NOTAS DEL DÍA -->
     <div class="card">
-      <div class="tb-links-head"><h2>Tablón</h2>
-        <div class="tb-newbtns">
-          <button class="btn btn-sm" onclick="tbAddCard('contactos')">＋ Contactos</button>
-          <button class="btn btn-sm" onclick="tbAddCard('textos')">＋ Textos</button>
-          <button class="btn btn-sm" onclick="tbAddCard('libre')">＋ Libre</button>
-        </div>
-      </div>
-      <div class="note-list" id="tablon"></div>
+      <h2>Notas del día <span class="hint" id="daynotes-date" style="margin-left:6px"></span></h2>
+      <div class="note-list drop-zone" id="day-notes" ondragover="noteContOver(event)" ondragleave="this.classList.remove('dz-over')" ondrop="noteDropContainer(event,false)"></div>
     </div>
-  </aside>
+  </div><!-- /col-right -->
   </div><!-- /main-layout -->
 </div>
 
@@ -707,6 +688,22 @@ label.fld{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.
       <div class="hint" style="margin:2px 0 6px">Se vacía al final del día. Recupera lo que quieras conservar antes.</div>
       <div id="notes-pap" class="note-list" style="display:none"></div>
     </div>
+  </div>
+</div>
+
+<!-- ===== MODAL TABLÓN ===== -->
+<div class="ov" id="ov-tablon">
+  <div class="modal" style="width:min(1000px,96vw)">
+    <div class="mh"><span>Tablón · información útil</span>
+      <div style="display:flex;gap:6px;align-items:center;margin-left:auto">
+        <button class="btn btn-sm" onclick="tbAddCard('contactos')">＋ Contactos</button>
+        <button class="btn btn-sm" onclick="tbAddCard('textos')">＋ Textos</button>
+        <button class="btn btn-sm" onclick="tbAddCard('libre')">＋ Libre</button>
+        <button class="btn btn-sm btn-ghost" onclick="closeTablon()" style="margin-left:6px">×</button>
+      </div>
+    </div>
+    <div class="mb"><div class="note-list" id="tablon"></div></div>
+    <div class="mf"><span></span><button class="btn btn-red" onclick="closeTablon()">Cerrar</button></div>
   </div>
 </div>
 
@@ -1762,6 +1759,8 @@ function renderTablon(){ const box=document.getElementById('tablon'); if(!box)re
     '<input class="tb-title" value="'+esc(c.title)+'" onchange="tbRename(\''+c.id+'\',this.value)"><span class="tb-del" title="Eliminar tarjeta" onclick="tbDelCard(\''+c.id+'\')">×</span></div>'+
     '<div class="tb-items">'+tbItemsHtml(c)+'</div>'+tbAddRowHtml(c)+'</div>').join('')
     || '<div class="tb-empty" style="grid-column:1/-1">Sin tarjetas. Usa ＋ Contactos / Textos / Libre arriba.</div>'; }
+function openTablon(){ renderTablon(); document.getElementById('ov-tablon').classList.add('show'); }
+function closeTablon(){ document.getElementById('ov-tablon').classList.remove('show'); }
 let tbDrag=null;
 function tbDragStart(e,id){ tbDrag=id; e.dataTransfer.effectAllowed='move'; try{e.dataTransfer.setData('text/plain','');}catch(x){} }
 function tbDragOver(e,el){ if(tbDrag!=null){ e.preventDefault(); el.classList.add('tb-over'); } }
@@ -1786,21 +1785,7 @@ function prodSetTo(v){ const p=dayProd(selDate); p.timeouts=prodVal(v); saveDB()
 /* ===== init ===== */
 function renderAll(){ renderHor(); renderNotes(); renderPaseSelect(); renderTicketSelect(); renderTasks(); renderLinks(); renderTablon(); renderProd(); }
 initLock(); loadTheme(); loadDB(); renderAll(); askNotif(); scheduleDescanso(); syncInit();
-document.getElementById('ov-day').addEventListener('click',e=>{ if(e.target.id==='ov-day')closeDay(); });
-document.getElementById('ov-tpl').addEventListener('click',e=>{ if(e.target.id==='ov-tpl')closeTemplates(); });
-document.getElementById('ov-est').addEventListener('click',e=>{ if(e.target.id==='ov-est')closeEstados(); });
-document.getElementById('ov-tags').addEventListener('click',e=>{ if(e.target.id==='ov-tags')closeTags(); });
-document.getElementById('ov-note').addEventListener('click',e=>{ if(e.target.id==='ov-note')closeNoteModal(); });
-document.getElementById('ov-link').addEventListener('click',e=>{ if(e.target.id==='ov-link')closeLink(); });
-document.getElementById('ov-cats').addEventListener('click',e=>{ if(e.target.id==='ov-cats')closeCats(); });
-document.getElementById('ov-cat').addEventListener('click',e=>{ if(e.target.id==='ov-cat')closeCatEditor(); });
-document.getElementById('ov-calc').addEventListener('click',e=>{ if(e.target.id==='ov-calc')closeCalc(); });
-document.getElementById('ov-noteedit').addEventListener('click',e=>{ if(e.target.id==='ov-noteedit')closeNoteEditor(); });
-document.getElementById('ov-archive').addEventListener('click',e=>{ if(e.target.id==='ov-archive')closeArchive(); });
-document.getElementById('ov-tbitem').addEventListener('click',e=>{ if(e.target.id==='ov-tbitem')closeTbItem(); });
-document.getElementById('ov-search').addEventListener('click',e=>{ if(e.target.id==='ov-search')closeSearch(); });
-document.getElementById('ov-tpledit').addEventListener('click',e=>{ if(e.target.id==='ov-tpledit')closeTplEdit(); });
-document.getElementById('ov-estedit').addEventListener('click',e=>{ if(e.target.id==='ov-estedit')closeEstEdit(); });
+/* Los pop-ups NO se cierran al clicar fuera: solo con el botón Cerrar / ×. */
 </script>
 </body>
 </html>
