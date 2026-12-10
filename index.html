@@ -826,6 +826,12 @@ function normalizeDB(){
   if(!DB.tkJ2Smig){ /* migrar marca J2S → J2S / TICKET (J2S deja de existir, se suman los conteos) */
     Object.values(DB.tasks||{}).forEach(d=>{ if(d&&d.prod&&d.prod.tickets)migrateProdTickets(d.prod.tickets); });
     DB.tkJ2Smig=true; }
+  if(!DB.tkJ2Smig2){ /* renombrar cualquier ticket/opción/tarea "J2S" → "J2S / TICKET" */
+    const ren=s=>(String(s==null?'':s).trim().toLowerCase()==='j2s')?'J2S / TICKET':s;
+    DB.ticketOptions=[...new Set((DB.ticketOptions||[]).map(ren))];
+    Object.values(DB.tasks||{}).forEach(d=>{ if(!d)return; ['pase','tickets'].forEach(k=>{ (d[k]||[]).forEach(t=>{ if(t&&t.txt!=null)t.txt=ren(t.txt); }); }); });
+    (DB.taskTrash||[]).forEach(t=>{ if(t&&t.txt!=null)t.txt=ren(t.txt); });
+    DB.tkJ2Smig2=true; }
   if(!DB.catV1){
     [['Mapas','#0ea5e9'],['Documentos','#f59e0b'],['Webs','#3b82f6'],['Guías','#8b5cf6']].forEach(([n,c])=>ensureCat(n,c));
     (DB.packs||[]).forEach(p=>{ if(!DB.categories.some(c=>c.id===p.id)) DB.categories.push({id:p.id,name:p.name,color:p.color||'#3b82f6'}); });
