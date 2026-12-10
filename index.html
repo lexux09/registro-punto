@@ -1786,6 +1786,17 @@ function prodSetTo(v){ const p=dayProd(selDate); p.timeouts=prodVal(v); saveDB()
 function renderAll(){ renderHor(); renderNotes(); renderPaseSelect(); renderTicketSelect(); renderTasks(); renderLinks(); renderTablon(); renderProd(); }
 initLock(); loadTheme(); loadDB(); renderAll(); askNotif(); scheduleDescanso(); syncInit();
 /* Los pop-ups NO se cierran al clicar fuera: solo con el botón Cerrar / ×. */
+/* Apilado: el último pop-up abierto queda SIEMPRE encima (y por debajo del toast). */
+(function(){ let order=[];
+  function restack(){ order=order.filter(o=>o.classList.contains('show')); order.forEach((o,i)=>o.style.zIndex=201+i); }
+  document.querySelectorAll('.ov').forEach(ov=>{
+    new MutationObserver(()=>{ const sh=ov.classList.contains('show');
+      if(sh&&!order.includes(ov))order.push(ov);
+      if(!sh)order=order.filter(x=>x!==ov);
+      restack();
+    }).observe(ov,{attributes:true,attributeFilter:['class']});
+  });
+})();
 </script>
 </body>
 </html>
