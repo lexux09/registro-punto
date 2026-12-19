@@ -340,6 +340,16 @@ label.fld{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.
 .chip{border:1px solid var(--border2);background:var(--white);padding:5px 9px;font-size:11px;cursor:pointer}
 .chip:hover{border-color:var(--red);color:var(--red)}
 .chip.add{border-style:dashed;color:var(--text3)}
+.chip.brush-on{background:#10b981;color:#fff;border-color:#10b981;font-weight:700}
+.chip.brush-on:hover{color:#fff;border-color:#0b8f66}
+/* editor de día como panel lateral: no tapa el calendario y deja clicar el horario */
+#ov-day{background:transparent;pointer-events:none;justify-content:flex-end;align-items:stretch;padding:0}
+#ov-day .modal{pointer-events:auto;width:380px;max-width:94vw;height:100vh;max-height:100vh;border-radius:0;box-shadow:-12px 0 36px rgba(0,0,0,.32)}
+.brush-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:rgba(16,185,129,.12);border:1px solid #10b981;border-radius:8px;padding:7px 9px;font-size:11.5px;margin:8px 0 2px;color:var(--text)}
+.brush-bar b{color:#10b981}
+#hor-brush{display:none;align-items:center;gap:7px;font-size:11px;background:rgba(16,185,129,.16);border:1px solid #10b981;border-radius:7px;padding:3px 9px;color:#10b981;font-weight:700;cursor:default}
+#hor-brush.on{display:inline-flex}
+#hor-brush .hb-x{cursor:pointer;text-decoration:underline;font-weight:600}
 .seg{display:flex;gap:0;border:1.5px solid var(--border2)}
 .seg button{flex:1;border:0;background:var(--white);padding:8px;font-size:12px;cursor:pointer;border-right:1px solid var(--border2)}
 .seg button:last-child{border-right:0}
@@ -417,6 +427,7 @@ label.fld{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.
         <span class="wk-hours" id="wk-hours"></span>
         <button class="btn btn-sm" onclick="openTemplates()">Plantillas</button>
         <button class="btn btn-sm" onclick="openEstados()">Estados</button>
+        <span id="hor-brush"></span>
       </div>
       <div class="hoy-strip" id="hoy-strip"></div>
       <div class="monthhdr" id="monthhdr" style="display:none"><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span></div>
@@ -487,6 +498,7 @@ label.fld{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.
       <div class="seg" id="md-estado" style="flex-wrap:wrap"></div>
       <label class="fld">Plantillas de horario</label>
       <div class="tpl-chips" id="md-tpls"></div>
+      <div id="md-brush"></div>
       <div id="md-trabajo">
         <label class="fld">Turno (ej. 09:00-14:00 / 14:30-17:30)</label>
         <input id="md-turno" placeholder="HH:MM-HH:MM" oninput="mdTpl=null">
@@ -974,7 +986,7 @@ function dayCellHtml(d,ds,other){
     (isT?'<div class="todaytag">HOY</div>':'')+
     '<div class="dn"'+dnStyle+'>'+DOW_S[d.getDay()]+'</div><div class="dd">'+d.getDate()+'</div>'+inner+'</div>';
 }
-function renderHor(){ if(horView==='month') renderMonth(); else renderWeek(); renderHoy(); renderDayPanel(); renderProd(); renderResumen(); }
+function renderHor(){ if(horView==='month') renderMonth(); else renderWeek(); renderHoy(); renderDayPanel(); renderProd(); renderResumen(); renderBrush(); }
 let resMonth=isoLocal(new Date());
 function resShift(n){ const d=parseISO(resMonth); d.setMonth(d.getMonth()+n); resMonth=isoLocal(d); renderResumen(); }
 function resToday(){ resMonth=isoLocal(new Date()); renderResumen(); }
@@ -1051,7 +1063,8 @@ function horShift(n){ const d=parseISO(horRef), s=parseISO(selDate);
 function horToday(){ horRef=isoLocal(new Date()); selDate=isoLocal(new Date()); renderHor(); renderTasks(); }
 function goToday(){ horToday(); if(typeof resToday==='function')resToday(); }
 function setHorView(v){ horView=v; document.getElementById('vw-week').classList.toggle('on',v==='week'); document.getElementById('vw-month').classList.toggle('on',v==='month'); renderHor(); }
-function selectDay(ds){ selDate=ds; if(horView!=='month'){ horRef=ds; } renderHor(); renderTasks(); }
+function selectDay(ds){ if(brushTpl!=null && DB.templates.some(t=>t.id===brushTpl)){ applyBrush(ds); return; }
+  selDate=ds; if(horView!=='month'){ horRef=ds; } renderHor(); renderTasks(); }
 function editorToolbarHtml(){ return ''+
   '<button class="tb" onmousedown="return false" onclick="fmt(\'bold\')"><b>B</b></button>'+
   '<button class="tb" onmousedown="return false" onclick="fmt(\'italic\')"><i>I</i></button>'+
@@ -1101,6 +1114,26 @@ function renderDayPanel(){
 
 /* --- modal editar día --- */
 let mdDate=null, mdEstado='trabajo', mdFranja='tarde', mdColor='', mdBorder='', mdIdiomas=[], mdTpl=null;
+/* ===== Pincel de plantillas: arma una plantilla y la aplica a cada día que cliques ===== */
+let brushTpl=null;
+function renderBrush(){ const t=(brushTpl!=null)?DB.templates.find(x=>x.id===brushTpl):null; if(brushTpl!=null&&!t)brushTpl=null;
+  const hb=document.getElementById('hor-brush');
+  if(hb){ if(t){ hb.classList.add('on'); hb.innerHTML='Pincel: '+esc(t.name)+' <span class="hb-x" onclick="clearBrush()">quitar</span>'; } else { hb.classList.remove('on'); hb.innerHTML=''; } }
+  const mb=document.getElementById('md-brush');
+  if(mb){ mb.innerHTML = t
+    ? '<div class="brush-bar"><span><b>Pincel activo:</b> '+esc(t.name)+'. Clica días en el horario para aplicarlo.</span><button class="btn btn-sm" style="margin-left:auto" onclick="clearBrush()">Quitar pincel</button></div>'
+    : '<div class="hint" style="margin:6px 0 2px">Pulsa una plantilla para activar el <b>pincel</b> y luego clica días en el horario.</div>'; }
+}
+function clearBrush(){ brushTpl=null; if(document.getElementById('md-tpls'))renderTpls(); else renderBrush(); }
+function applyBrush(ds){ if(ds==null)return; const t=DB.templates.find(x=>x.id===brushTpl); if(!t)return;
+  const o=Object.assign({}, DB.sched[ds]||{});
+  const w=DB.estados.find(e=>e.work)||DB.estados[0]; o.st=w.id;
+  o.t=t.t||''; o.fr=o.fr||'tarde'; o.tpl=t.id;
+  if(t.color)o.color=t.color; else delete o.color;
+  o.idiomas=(o.idiomas&&o.idiomas.length)?o.idiomas.slice():[]; MIN_IDIOMAS.forEach(x=>{ if(!o.idiomas.includes(x))o.idiomas.push(x); });
+  DB.sched[ds]=o; saveDB();
+  selDate=ds; if(horView!=='month')horRef=ds; renderHor(); renderTasks(); scheduleDescanso();
+  if(document.getElementById('ov-day').classList.contains('show')&&mdDate!==ds){} /* no reabrir en otro día */ }
 function openDay(ds){ mdDate=ds; const e=DB.sched[ds]||{};
   mdEstado=e.st||'trabajo'; mdFranja=e.fr||'tarde'; mdColor=e.color||''; mdBorder=e.borderColor||''; mdIdiomas=(e.idiomas||[]).slice(); mdTpl=e.tpl||null;
   document.getElementById('md-title').textContent='Editar · '+human(ds);
@@ -1144,15 +1177,15 @@ function renderIdiomasToggle(){ const c=document.getElementById('md-idiomas');
 function mdToggleIdioma(id){ const i=mdIdiomas.indexOf(id); if(i>=0)mdIdiomas.splice(i,1); else mdIdiomas.push(id); renderIdiomasToggle(); }
 function mdAddIdioma(){ const v=prompt('Nuevo idioma:'); if(!v)return; const t=v.trim(); if(!t)return;
   if(!DB.idiomasPool.includes(t))DB.idiomasPool.push(t); if(!mdIdiomas.includes(t))mdIdiomas.push(t); saveDB(); renderIdiomasToggle(); }
-function renderTpls(){ document.getElementById('md-tpls').innerHTML=DB.templates.map(t=>
-  '<span class="chip" onclick="applyTpl('+t.id+')">'+esc(t.name)+'</span>').join('')+
-  '<span class="chip add" onclick="openTemplates()">＋ gestionar</span>'; }
+function renderTpls(){ const el=document.getElementById('md-tpls'); if(el)el.innerHTML=DB.templates.map(t=>
+  '<span class="chip'+(brushTpl===t.id?' brush-on':'')+'" onclick="applyTpl('+t.id+')">'+esc(t.name)+'</span>').join('')+
+  '<span class="chip add" onclick="openTemplates()">＋ gestionar</span>'; renderBrush(); }
 function applyTpl(id){ const t=DB.templates.find(x=>x.id===id); if(!t)return;
-  const w=DB.estados.find(e=>e.work)||DB.estados[0]; mdSetEstado(w.id);
-  document.getElementById('md-turno').value=t.t||'';
-  if(t.color){ mdColor=t.color; renderSwatches(); }
-  mdTpl=id;   // vincula el día a la plantilla (para que se ajuste si la editas)
-  toast('Plantilla aplicada: '+t.name); }
+  brushTpl=id;                 // arma el pincel
+  if(mdDate)applyBrush(mdDate); // aplica (y guarda) al día abierto
+  if(document.getElementById('ov-day').classList.contains('show')&&mdDate){ openDay(mdDate); } // refresca el editor con el día pintado
+  else { renderTpls(); }
+  toast('Pincel: '+t.name+' · clica días en el horario para aplicarlo'); }
 function mdSave(){ if(!mdDate)return;
   const o=Object.assign({}, DB.sched[mdDate]||{});   // preservar la configuración existente
   o.st=mdEstado; const es=DB.estados.find(x=>x.id===mdEstado);
