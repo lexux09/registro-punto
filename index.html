@@ -167,11 +167,12 @@ label.fld{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.
 .hoy-chip{display:inline-block;font-size:11px;padding:3px 9px;border:1px solid rgba(0,0,0,.1);font-weight:600}
 .idi-chip{display:inline-block;font-size:10px;padding:2px 7px;background:#e6edff;border:1px solid #c7d6ff;color:#25408f;margin:1px 2px 1px 0}
 /* selector color */
-.swatches{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
-.sw{width:26px;height:26px;border:2px solid var(--white);box-shadow:0 0 0 1px var(--border2);cursor:pointer}
+.swatches{display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.sw{width:24px;height:24px;border-radius:6px;border:2px solid var(--white);box-shadow:0 0 0 1px var(--border2);cursor:pointer}
+.sw.on{box-shadow:0 0 0 2px var(--text)}
 .sw.on{box-shadow:0 0 0 2px var(--black)}
 .idi-toggle{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-.idi-t{font-size:11px;padding:4px 9px;border:1px solid var(--border2);cursor:pointer;background:var(--white);user-select:none}
+.idi-t{font-size:11px;padding:4px 11px;border:1px solid var(--border2);cursor:pointer;background:var(--white);user-select:none;border-radius:13px}
 .idi-t.on{background:#25408f;color:#fff;border-color:#25408f}
 /* ===== NOTAS ===== */
 .toolbar{display:flex;gap:4px;margin-bottom:8px;flex-wrap:wrap}
@@ -351,8 +352,9 @@ label.fld{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.
 #hor-brush{display:none;align-items:center;gap:7px;font-size:11px;background:rgba(16,185,129,.16);border:1px solid #10b981;border-radius:7px;padding:3px 9px;color:#10b981;font-weight:700;cursor:default}
 #hor-brush.on{display:inline-flex}
 #hor-brush .hb-x{cursor:pointer;text-decoration:underline;font-weight:600}
-.seg{display:flex;gap:0;border:1.5px solid var(--border2)}
-.seg button{flex:1;border:0;background:var(--white);padding:8px;font-size:12px;cursor:pointer;border-right:1px solid var(--border2)}
+.seg{display:flex;gap:0;border:1.5px solid var(--border2);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;background:var(--white);padding:7px 6px;font-size:12px;cursor:pointer;border-right:1px solid var(--border2)}
+.seg button:last-child{border-right:0}
 .seg button:last-child{border-right:0}
 .seg button.on{background:var(--black);color:#fff}
 #lock{position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;align-items:center;justify-content:center}
@@ -1173,9 +1175,9 @@ function mdSetFranja(v){ mdFranja=v; document.querySelectorAll('#md-franja butto
   mdColor=''; renderSwatches(); } // franja rápida = color por franja (sin override)
 function swatchesHTML(cur, fn, withAuto){ cur=(cur||'');
   let h=PALETTE.map(c=>'<span class="sw'+(cur.toLowerCase()===c.toLowerCase()?' on':'')+'" style="background:'+c+'" onclick="'+fn+'(\''+c+'\')"></span>').join('');
-  h+='<label class="sw" style="display:flex;align-items:center;justify-content:center;font-size:14px;background:var(--white);color:var(--text3)" title="Color libre">+<input type="color" value="'+(cur||'#ffffff')+'" style="opacity:0;width:0;height:0;position:absolute" onchange="'+fn+'(this.value)"></label>';
-  h+='<input type="text" value="'+cur+'" placeholder="#hex" maxlength="7" style="width:74px;font-size:11px;padding:4px 6px;text-align:center" onchange="'+fn+'((this.value||\'\').trim())" title="Escribe el color exacto (ej. #ff8800)">';
-  if(withAuto) h+='<button type="button" class="btn btn-sm btn-ghost" onclick="'+fn+'(\'\')">Auto</button>';
+  h+='<label class="sw" style="display:flex;align-items:center;justify-content:center;font-size:15px;line-height:1;background:var(--white);color:var(--text3)" title="Color libre">+<input type="color" value="'+(cur||'#ffffff')+'" style="opacity:0;width:0;height:0;position:absolute" onchange="'+fn+'(this.value)"></label>';
+  h+='<input type="text" value="'+cur+'" placeholder="#hex" maxlength="7" style="width:66px;height:24px;box-sizing:border-box;font-size:11px;padding:0 6px;text-align:center;border-radius:6px" onchange="'+fn+'((this.value||\'\').trim())" title="Escribe el color exacto (ej. #ff8800)">';
+  if(withAuto) h+='<button type="button" class="btn btn-sm btn-ghost" style="height:24px;padding:0 10px;font-size:11px;border-radius:6px" onclick="'+fn+'(\'\')">Auto</button>';
   return h;
 }
 function renderSwatches(){ document.getElementById('md-swatches').innerHTML=swatchesHTML(mdColor,'mdPickColor',true); }
@@ -1189,19 +1191,19 @@ function mdAddIdioma(){ const v=prompt('Nuevo idioma:'); if(!v)return; const t=v
 function renderTpls(){ const el=document.getElementById('md-tpls'); if(el)el.innerHTML=DB.templates.map(t=>
   '<span class="chip'+(brush&&brush.type==='tpl'&&brush.id===t.id?' brush-on':'')+'" onclick="applyTpl('+t.id+')">'+esc(t.name)+'</span>').join('')+
   '<span class="chip add" onclick="openTemplates()">＋ gestionar</span>'; renderBrush(); }
+/* Pulsar una plantilla/estado SOLO arma el pincel y refleja en el editor; NO cambia ninguna celda.
+   El cambio se aplica cuando clicas un día en el calendario (o con Guardar para el día abierto). */
 function applyTpl(id){ const t=DB.templates.find(x=>x.id===id); if(!t)return;
-  brush={type:'tpl',id:id};     // arma el pincel de plantilla
-  if(mdDate)applyTemplateToDay(mdDate,id); // aplica (y guarda) al día abierto
-  if(document.getElementById('ov-day').classList.contains('show')&&mdDate){ openDay(mdDate); } // refresca el editor
-  else { renderTpls(); }
-  toast('Pincel: plantilla '+t.name+' · clica días para aplicarla'); }
+  brush={type:'tpl',id:id};
+  const w=DB.estados.find(e=>e.work)||DB.estados[0]; mdSetEstado(w.id);
+  const ti=document.getElementById('md-turno'); if(ti)ti.value=t.t||'';
+  if(t.color){ mdColor=t.color; renderSwatches(); }
+  mdTpl=id; renderTpls();
+  toast('Pincel: plantilla '+t.name+' · clica días en el horario para aplicarla'); }
 function pickEstado(id){ const es=DB.estados.find(x=>x.id===id); if(!es)return;
-  brush={type:'est',id:id};     // arma el pincel de estado
-  mdSetEstado(id);              // refleja en el editor
-  if(mdDate)applyStateToDay(mdDate,id); // aplica (y guarda) al día abierto
-  if(document.getElementById('ov-day').classList.contains('show')&&mdDate){ openDay(mdDate); }
-  else { renderBrush(); }
-  toast('Pincel: estado '+(es.name||'Trabajo')+' · clica días para aplicarlo'); }
+  brush={type:'est',id:id};
+  mdSetEstado(id); renderBrush();
+  toast('Pincel: estado '+(es.name||'Trabajo')+' · clica días en el horario para aplicarlo'); }
 function mdSave(){ if(!mdDate)return;
   const o=Object.assign({}, DB.sched[mdDate]||{});   // preservar la configuración existente
   o.st=mdEstado; const es=DB.estados.find(x=>x.id===mdEstado);
