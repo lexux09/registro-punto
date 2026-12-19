@@ -342,6 +342,7 @@ label.fld{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.
 .chip.add{border-style:dashed;color:var(--text3)}
 .chip.brush-on{background:#10b981;color:#fff;border-color:#10b981;font-weight:700}
 .chip.brush-on:hover{color:#fff;border-color:#0b8f66}
+#md-estado button.brush-on{background:#10b981;color:#fff}
 /* editor de día como panel lateral: no tapa el calendario y deja clicar el horario */
 #ov-day{background:transparent;pointer-events:none;justify-content:flex-end;align-items:stretch;padding:0}
 #ov-day .modal{pointer-events:auto;width:380px;max-width:94vw;height:100vh;max-height:100vh;border-radius:0;box-shadow:-12px 0 36px rgba(0,0,0,.32)}
@@ -1063,7 +1064,7 @@ function horShift(n){ const d=parseISO(horRef), s=parseISO(selDate);
 function horToday(){ horRef=isoLocal(new Date()); selDate=isoLocal(new Date()); renderHor(); renderTasks(); }
 function goToday(){ horToday(); if(typeof resToday==='function')resToday(); }
 function setHorView(v){ horView=v; document.getElementById('vw-week').classList.toggle('on',v==='week'); document.getElementById('vw-month').classList.toggle('on',v==='month'); renderHor(); }
-function selectDay(ds){ if(brushTpl!=null && DB.templates.some(t=>t.id===brushTpl)){ applyBrush(ds); return; }
+function selectDay(ds){ if(brush && brushValid()){ applyBrushToDay(ds); return; }
   selDate=ds; if(horView!=='month'){ horRef=ds; } renderHor(); renderTasks(); }
 function editorToolbarHtml(){ return ''+
   '<button class="tb" onmousedown="return false" onclick="fmt(\'bold\')"><b>B</b></button>'+
@@ -1114,26 +1115,34 @@ function renderDayPanel(){
 
 /* --- modal editar día --- */
 let mdDate=null, mdEstado='trabajo', mdFranja='tarde', mdColor='', mdBorder='', mdIdiomas=[], mdTpl=null;
-/* ===== Pincel de plantillas: arma una plantilla y la aplica a cada día que cliques ===== */
-let brushTpl=null;
-function renderBrush(){ const t=(brushTpl!=null)?DB.templates.find(x=>x.id===brushTpl):null; if(brushTpl!=null&&!t)brushTpl=null;
+/* ===== Pincel: arma una plantilla O un estado y lo aplica a cada día que cliques ===== */
+let brush=null; /* {type:'tpl'|'est', id} */
+function brushValid(){ if(!brush)return false; return brush.type==='tpl' ? DB.templates.some(t=>t.id===brush.id) : DB.estados.some(e=>e.id===brush.id); }
+function brushLabel(){ if(!brush)return ''; if(brush.type==='tpl'){ const t=DB.templates.find(x=>x.id===brush.id); return t?('plantilla '+t.name):''; } const e=DB.estados.find(x=>x.id===brush.id); return e?('estado '+(e.name||'Trabajo')):''; }
+function renderBrush(){ if(brush&&!brushValid())brush=null; const nm=brush?brushLabel():'';
   const hb=document.getElementById('hor-brush');
-  if(hb){ if(t){ hb.classList.add('on'); hb.innerHTML='Pincel: '+esc(t.name)+' <span class="hb-x" onclick="clearBrush()">quitar</span>'; } else { hb.classList.remove('on'); hb.innerHTML=''; } }
+  if(hb){ if(nm){ hb.classList.add('on'); hb.innerHTML='Pincel: '+esc(nm)+' <span class="hb-x" onclick="clearBrush()">quitar</span>'; } else { hb.classList.remove('on'); hb.innerHTML=''; } }
   const mb=document.getElementById('md-brush');
-  if(mb){ mb.innerHTML = t
-    ? '<div class="brush-bar"><span><b>Pincel activo:</b> '+esc(t.name)+'. Clica días en el horario para aplicarlo.</span><button class="btn btn-sm" style="margin-left:auto" onclick="clearBrush()">Quitar pincel</button></div>'
-    : '<div class="hint" style="margin:6px 0 2px">Pulsa una plantilla para activar el <b>pincel</b> y luego clica días en el horario.</div>'; }
+  if(mb){ mb.innerHTML = nm
+    ? '<div class="brush-bar"><span><b>Pincel activo:</b> '+esc(nm)+'. Clica días en el horario para aplicarlo.</span><button class="btn btn-sm" style="margin-left:auto" onclick="clearBrush()">Quitar pincel</button></div>'
+    : '<div class="hint" style="margin:6px 0 2px">Pulsa una plantilla o un estado para activar el <b>pincel</b> y luego clica días en el horario.</div>'; }
+  const eb=document.getElementById('md-estado'); if(eb){ eb.querySelectorAll('button').forEach(b=>b.classList.toggle('brush-on', !!brush&&brush.type==='est'&&b.dataset.v===brush.id)); }
 }
-function clearBrush(){ brushTpl=null; if(document.getElementById('md-tpls'))renderTpls(); else renderBrush(); }
-function applyBrush(ds){ if(ds==null)return; const t=DB.templates.find(x=>x.id===brushTpl); if(!t)return;
+function clearBrush(){ brush=null; if(document.getElementById('md-tpls')){ renderTpls(); renderEstadoBtns(); mdShowEstado(mdEstado); } renderBrush(); }
+function applyBrushToDay(ds){ if(ds==null||!brush)return; if(brush.type==='tpl')applyTemplateToDay(ds,brush.id); else applyStateToDay(ds,brush.id); }
+function applyTemplateToDay(ds,id){ const t=DB.templates.find(x=>x.id===id); if(!t)return;
   const o=Object.assign({}, DB.sched[ds]||{});
   const w=DB.estados.find(e=>e.work)||DB.estados[0]; o.st=w.id;
   o.t=t.t||''; o.fr=o.fr||'tarde'; o.tpl=t.id;
   if(t.color)o.color=t.color; else delete o.color;
   o.idiomas=(o.idiomas&&o.idiomas.length)?o.idiomas.slice():[]; MIN_IDIOMAS.forEach(x=>{ if(!o.idiomas.includes(x))o.idiomas.push(x); });
-  DB.sched[ds]=o; saveDB();
-  selDate=ds; if(horView!=='month')horRef=ds; renderHor(); renderTasks(); scheduleDescanso();
-  if(document.getElementById('ov-day').classList.contains('show')&&mdDate!==ds){} /* no reabrir en otro día */ }
+  DB.sched[ds]=o; saveDB(); afterPaint(ds); }
+function applyStateToDay(ds,id){ const es=DB.estados.find(x=>x.id===id); if(!es)return;
+  const o=Object.assign({}, DB.sched[ds]||{}); o.st=id; delete o.tpl;
+  if(es.work){ o.fr=o.fr||'tarde'; delete o.color; o.idiomas=(o.idiomas&&o.idiomas.length)?o.idiomas.slice():[]; MIN_IDIOMAS.forEach(x=>{ if(!o.idiomas.includes(x))o.idiomas.push(x); }); }
+  else { delete o.t; delete o.fr; delete o.color; delete o.idiomas; }
+  DB.sched[ds]=o; saveDB(); afterPaint(ds); }
+function afterPaint(ds){ selDate=ds; if(horView!=='month')horRef=ds; renderHor(); renderTasks(); scheduleDescanso(); }
 function openDay(ds){ mdDate=ds; const e=DB.sched[ds]||{};
   mdEstado=e.st||'trabajo'; mdFranja=e.fr||'tarde'; mdColor=e.color||''; mdBorder=e.borderColor||''; mdIdiomas=(e.idiomas||[]).slice(); mdTpl=e.tpl||null;
   document.getElementById('md-title').textContent='Editar · '+human(ds);
@@ -1150,7 +1159,7 @@ function renderBorderSwatches(){ document.getElementById('md-bswatches').innerHT
 function mdPickBorder(col){ mdBorder=col; renderBorderSwatches(); }
 function closeDay(){ document.getElementById('ov-day').classList.remove('show'); }
 function renderEstadoBtns(){ document.getElementById('md-estado').innerHTML=
-  DB.estados.map(e=>'<button data-v="'+e.id+'" onclick="mdSetEstado(\''+e.id+'\')">'+esc(e.name||(e.work?'Trabajo':'Estado'))+'</button>').join(''); }
+  DB.estados.map(e=>'<button data-v="'+e.id+'" onclick="pickEstado(\''+e.id+'\')">'+esc(e.name||(e.work?'Trabajo':'Estado'))+'</button>').join(''); }
 // Solo resalta el botón y muestra/oculta el turno (usado al ABRIR: no toca lo guardado)
 function mdShowEstado(v){ document.querySelectorAll('#md-estado button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   const es=DB.estados.find(x=>x.id===v); document.getElementById('md-trabajo').style.display=(es&&es.work)?'':'none'; }
@@ -1178,14 +1187,21 @@ function mdToggleIdioma(id){ const i=mdIdiomas.indexOf(id); if(i>=0)mdIdiomas.sp
 function mdAddIdioma(){ const v=prompt('Nuevo idioma:'); if(!v)return; const t=v.trim(); if(!t)return;
   if(!DB.idiomasPool.includes(t))DB.idiomasPool.push(t); if(!mdIdiomas.includes(t))mdIdiomas.push(t); saveDB(); renderIdiomasToggle(); }
 function renderTpls(){ const el=document.getElementById('md-tpls'); if(el)el.innerHTML=DB.templates.map(t=>
-  '<span class="chip'+(brushTpl===t.id?' brush-on':'')+'" onclick="applyTpl('+t.id+')">'+esc(t.name)+'</span>').join('')+
+  '<span class="chip'+(brush&&brush.type==='tpl'&&brush.id===t.id?' brush-on':'')+'" onclick="applyTpl('+t.id+')">'+esc(t.name)+'</span>').join('')+
   '<span class="chip add" onclick="openTemplates()">＋ gestionar</span>'; renderBrush(); }
 function applyTpl(id){ const t=DB.templates.find(x=>x.id===id); if(!t)return;
-  brushTpl=id;                 // arma el pincel
-  if(mdDate)applyBrush(mdDate); // aplica (y guarda) al día abierto
-  if(document.getElementById('ov-day').classList.contains('show')&&mdDate){ openDay(mdDate); } // refresca el editor con el día pintado
+  brush={type:'tpl',id:id};     // arma el pincel de plantilla
+  if(mdDate)applyTemplateToDay(mdDate,id); // aplica (y guarda) al día abierto
+  if(document.getElementById('ov-day').classList.contains('show')&&mdDate){ openDay(mdDate); } // refresca el editor
   else { renderTpls(); }
-  toast('Pincel: '+t.name+' · clica días en el horario para aplicarlo'); }
+  toast('Pincel: plantilla '+t.name+' · clica días para aplicarla'); }
+function pickEstado(id){ const es=DB.estados.find(x=>x.id===id); if(!es)return;
+  brush={type:'est',id:id};     // arma el pincel de estado
+  mdSetEstado(id);              // refleja en el editor
+  if(mdDate)applyStateToDay(mdDate,id); // aplica (y guarda) al día abierto
+  if(document.getElementById('ov-day').classList.contains('show')&&mdDate){ openDay(mdDate); }
+  else { renderBrush(); }
+  toast('Pincel: estado '+(es.name||'Trabajo')+' · clica días para aplicarlo'); }
 function mdSave(){ if(!mdDate)return;
   const o=Object.assign({}, DB.sched[mdDate]||{});   // preservar la configuración existente
   o.st=mdEstado; const es=DB.estados.find(x=>x.id===mdEstado);
