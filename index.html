@@ -746,9 +746,9 @@ const HOR_SEED = [{"f":"2026-09-01","st":"descanso"},{"f":"2026-09-02","st":"tra
 /* ===== DB ===== */
 const LS_KEY='baraujo_control_v2';
 let DB={ meta:{user:'baraujo',name:'Bruno'}, sched:{}, templates:[], estados:[], idiomasPool:[], notes:[], tasks:{}, tags:{}, taskTrash:[], ticketOptions:[], links:[], packs:[], categories:[], noteCats:[], tablon:[] };
-const TK_MARCAS=['ESQ','BUC','AMI','J2S / TICKET'];
+const TK_MARCAS=['ESQ','BUC','AMI','J2S'];
 function emptyProd(){ const t={}; TK_MARCAS.forEach(m=>t[m]=0); return {tickets:t, timeouts:0}; }
-function migrateProdTickets(t){ if(t&&('J2S' in t)){ t['J2S / TICKET']=(t['J2S / TICKET']||0)+(t.J2S||0); delete t.J2S; } return t; }
+function migrateProdTickets(t){ if(t&&('J2S / TICKET' in t)){ t['J2S']=(t['J2S']||0)+(t['J2S / TICKET']||0); delete t['J2S / TICKET']; } return t; }
 function dayProd(ds){ const d=dayObj(ds); if(!d.prod)d.prod=emptyProd(); if(!d.prod.tickets)d.prod.tickets={}; migrateProdTickets(d.prod.tickets); TK_MARCAS.forEach(m=>{ if(typeof d.prod.tickets[m]!=='number')d.prod.tickets[m]=0; }); if(typeof d.prod.timeouts!=='number')d.prod.timeouts=0; return d.prod; }
 function prodTicketsTotal(p){ return TK_MARCAS.reduce((s,m)=>s+(p.tickets[m]||0),0); }
 /* ===== categorías (color + mezcla). Botones (DB.categories) y notas (DB.noteCats) SEPARADAS ===== */
@@ -852,6 +852,9 @@ function normalizeDB(){
     Object.values(DB.tasks||{}).forEach(d=>{ if(!d)return; ['pase','tickets'].forEach(k=>{ (d[k]||[]).forEach(t=>{ if(t&&t.txt!=null)t.txt=ren(t.txt); }); }); });
     (DB.taskTrash||[]).forEach(t=>{ if(t&&t.txt!=null)t.txt=ren(t.txt); });
     DB.tkJ2Smig2=true; }
+  if(!DB.tkJ2Sback){ /* la MARCA del contador vuelve a mostrarse como "J2S": fusionar "J2S / TICKET" → "J2S" */
+    Object.values(DB.tasks||{}).forEach(d=>{ if(d&&d.prod&&d.prod.tickets)migrateProdTickets(d.prod.tickets); });
+    DB.tkJ2Sback=true; }
   if(!DB.catV1){
     [['Mapas','#0ea5e9'],['Documentos','#f59e0b'],['Webs','#3b82f6'],['Guías','#8b5cf6']].forEach(([n,c])=>ensureCat(n,c));
     (DB.packs||[]).forEach(p=>{ if(!DB.categories.some(c=>c.id===p.id)) DB.categories.push({id:p.id,name:p.name,color:p.color||'#3b82f6'}); });
