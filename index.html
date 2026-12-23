@@ -216,11 +216,19 @@ label.fld{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.
 .ntag{display:inline-block;font-size:10px;font-weight:600;padding:2px 7px;border-radius:9px;cursor:pointer;line-height:1.5;border:1px solid rgba(0,0,0,.08);text-transform:uppercase;letter-spacing:.02em}
 .ntag.on{outline:2px solid var(--text);outline-offset:1px}
 .tagbar{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0 2px}
-.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:6px}
-.tile{border:1px solid var(--border);padding:5px 7px;background:var(--white);border-radius:6px}
-.tile .tv{font-size:15px;font-weight:700;line-height:1.1}
-.tile .tl{font-size:8.5px;color:var(--text3);text-transform:uppercase;letter-spacing:.03em;margin-top:1px}
-.freq-h{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);margin:10px 0 4px;cursor:pointer;user-select:none}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
+.tile{position:relative;border:1px solid var(--border);border-left:3px solid var(--tc,var(--border2));padding:8px 10px;background:var(--white);border-radius:9px;transition:transform .1s,box-shadow .12s}
+.tile:hover{transform:translateY(-1px);box-shadow:var(--shadow)}
+.tile .tv{font-size:20px;font-weight:700;line-height:1.05;color:var(--tc,var(--text));font-variant-numeric:tabular-nums}
+.tile .tl{font-size:8.5px;color:var(--text3);text-transform:uppercase;letter-spacing:.04em;margin-top:2px}
+/* mini-barras del resumen */
+.bars{display:flex;flex-direction:column;gap:5px;margin-top:4px}
+.bar-row{display:grid;grid-template-columns:minmax(50px,auto) 1fr 26px;align-items:center;gap:8px;font-size:11px}
+.bar-lbl{color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar-track{height:8px;background:rgba(128,128,128,.14);border-radius:5px;overflow:hidden}
+.bar-fill{display:block;height:100%;border-radius:5px;background:var(--red);transition:width .35s ease}
+.bar-val{font-weight:700;color:var(--text);text-align:right;font-variant-numeric:tabular-nums}
+.freq-h{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);margin:12px 0 5px;cursor:pointer;user-select:none;font-weight:600}
 .freq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:3px 10px;margin-top:2px}
 .freq{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11px;padding:2px 4px;border-bottom:1px solid var(--border);min-width:0}
 .freq span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
@@ -1014,14 +1022,21 @@ function renderResumen(){ const el=document.getElementById('resumen'); if(!el)re
   // frecuencia GENERAL (todo el histórico, todos los meses)
   const freqAll={}; Object.values(DB.tasks).forEach(tk=>['pase','tickets'].forEach(k=>(tk[k]||[]).forEach(x=>{ if(x.done)freqAll[x.txt]=(freqAll[x.txt]||0)+1; })));
   const topAll=Object.entries(freqAll).sort((a,b)=>b[1]-a[1]).slice(0,10);
-  const tile=(l,v)=>'<div class="tile"><div class="tv">'+v+'</div><div class="tl">'+l+'</div></div>';
-  const gridHtml=items=>'<div class="freq-grid">'+items.map(([n,c])=>'<div class="freq" title="'+esc(n)+' · '+c+'"><span>'+esc(n)+'</span><b>'+c+'</b></div>').join('')+'</div>';
+  const tile=(l,v,c)=>'<div class="tile" style="--tc:'+c+'"><div class="tv">'+v+'</div><div class="tl">'+l+'</div></div>';
+  const barsHtml=(items,colFn)=>{ const mx=Math.max(1,...items.map(it=>it[1]||0));
+    return '<div class="bars">'+items.map(([n,c],i)=>'<div class="bar-row" title="'+esc(n)+' · '+c+'"><span class="bar-lbl">'+esc(n)+'</span><span class="bar-track"><span class="bar-fill" style="width:'+Math.round((c||0)/mx*100)+'%'+(colFn?';background:'+colFn(n,i):'')+'"></span></span><b class="bar-val">'+c+'</b></div>').join('')+'</div>'; };
+  const TKCOL={ESQ:'#3b82f6',BUC:'#10b981',AMI:'#f59e0b',J2S:'#ec4899'};
   const mesLbl=MONL[m].charAt(0).toUpperCase()+MONL[m].slice(1)+' '+y;
   const lab=document.getElementById('res-label'); if(lab)lab.textContent=mesLbl;
-  el.innerHTML='<div class="stats">'+tile('Horas',(horas?horas.toFixed(1):'0')+' h')+tile('Días trab.',dtrab)+tile('Festiv. trab.',festTrab)+tile('Descanso',ddesc)+tile('Vacac.',dvac)+tile('Tareas hechas',hechas)+tile('Tickets',tkTot)+tile('Timeouts',timeouts)+'</div>'+
-    '<div class="freq-h" style="cursor:default">Tickets por marca · este mes</div><div class="freq-grid">'+TK_MARCAS.map(mk=>'<div class="freq" title="'+esc(mk)+'"><span>'+esc(mk)+'</span><b>'+tkMarca[mk]+'</b></div>').join('')+'</div>'+
-    (top.length?'<div class="freq-h" style="cursor:default">Tareas más hechas · este mes</div>'+gridHtml(top):'')+
-    (topAll.length?'<div class="freq-h" style="cursor:default">Tareas más hechas · general</div>'+gridHtml(topAll):'');
+  el.innerHTML='<div class="stats">'+
+    tile('Horas',(horas?horas.toFixed(1):'0')+' h','#3b82f6')+tile('Días trab.',dtrab,'#10b981')+
+    tile('Festiv. trab.',festTrab,'#ef4444')+tile('Descanso',ddesc,'#14b8a6')+
+    tile('Vacac.',dvac,'#f59e0b')+tile('Tareas hechas',hechas,'#8b5cf6')+
+    tile('Tickets',tkTot,'#ec4899')+tile('Timeouts',timeouts,'#64748b')+'</div>'+
+    '<div class="freq-h" style="cursor:default">Tickets por marca · este mes</div>'+
+    barsHtml(TK_MARCAS.map(mk=>[mk,tkMarca[mk]||0]), n=>TKCOL[n]||'#64748b')+
+    (top.length?'<div class="freq-h" style="cursor:default">Tareas más hechas · este mes</div>'+barsHtml(top):'')+
+    (topAll.length?'<div class="freq-h" style="cursor:default">Tareas más hechas · general</div>'+barsHtml(topAll):'');
 }
 function renderWeek(){
   const ref=parseISO(horRef); const dow=(ref.getDay()+6)%7; const mon=new Date(ref); mon.setDate(ref.getDate()-dow);
