@@ -1025,6 +1025,8 @@ function renderResumen(){ const el=document.getElementById('resumen'); if(!el)re
     }
   }
   const tkTot=TK_MARCAS.reduce((s,mk)=>s+tkMarca[mk],0);
+  const tkMarcaAll={}; TK_MARCAS.forEach(mk=>tkMarcaAll[mk]=0);
+  Object.values(DB.tasks).forEach(tk=>{ if(tk&&tk.prod&&tk.prod.tickets)TK_MARCAS.forEach(mk=>tkMarcaAll[mk]+=(tk.prod.tickets[mk]||0)); });
   const top=Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,10);
   // frecuencia GENERAL (todo el histórico, todos los meses)
   const freqAll={}; Object.values(DB.tasks).forEach(tk=>['pase','tickets'].forEach(k=>(tk[k]||[]).forEach(x=>{ if(x.done){ const kk=metricAlias(x.txt); freqAll[kk]=(freqAll[kk]||0)+1; } })));
@@ -1040,8 +1042,10 @@ function renderResumen(){ const el=document.getElementById('resumen'); if(!el)re
     tile('Festiv. trab.',festTrab,'#ef4444')+tile('Descanso',ddesc,'#14b8a6')+
     tile('Vacac.',dvac,'#f59e0b')+tile('Tareas hechas',hechas,'#8b5cf6')+
     tile('Tickets',tkTot,'#ec4899')+tile('Timeouts',timeouts,'#64748b')+'</div>'+
-    '<div class="freq-h" style="cursor:default">Tickets por marca · este mes</div>'+
-    barsHtml(TK_MARCAS.map(mk=>[mk,tkMarca[mk]||0]), n=>TKCOL[n]||'#64748b')+
+    '<div class="freq2">'+
+      '<div><div class="freq-h" style="cursor:default">Tickets por marca · este mes</div>'+barsHtml(TK_MARCAS.map(mk=>[mk,tkMarca[mk]||0]), n=>TKCOL[n]||'#64748b')+'</div>'+
+      '<div><div class="freq-h" style="cursor:default">Tickets por marca · general</div>'+barsHtml(TK_MARCAS.map(mk=>[mk,tkMarcaAll[mk]||0]), n=>TKCOL[n]||'#64748b')+'</div>'+
+    '</div>'+
     ((top.length||topAll.length)?'<div class="freq2">'+
       (top.length?'<div><div class="freq-h" style="cursor:default">Tareas más hechas · este mes</div>'+barsHtml(top)+'</div>':'')+
       (topAll.length?'<div><div class="freq-h" style="cursor:default">Tareas más hechas · general</div>'+barsHtml(topAll)+'</div>':'')+
