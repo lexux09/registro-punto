@@ -223,7 +223,9 @@ label.fld{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.
 .tile .tl{font-size:8.5px;color:var(--text3);text-transform:uppercase;letter-spacing:.04em;margin-top:2px}
 /* mini-barras del resumen */
 .bars{display:flex;flex-direction:column;gap:5px;margin-top:4px}
-.bar-row{display:grid;grid-template-columns:minmax(50px,auto) 1fr 26px;align-items:center;gap:8px;font-size:11px}
+.bar-row{display:grid;grid-template-columns:minmax(42px,88px) minmax(0,1fr) 24px;align-items:center;gap:8px;font-size:11px}
+.freq2{display:grid;grid-template-columns:1fr 1fr;gap:4px 20px;align-items:start}
+@media(max-width:620px){.freq2{grid-template-columns:1fr}}
 .bar-lbl{color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bar-track{height:8px;background:rgba(128,128,128,.14);border-radius:5px;overflow:hidden}
 .bar-fill{display:block;height:100%;border-radius:5px;background:var(--red);transition:width .35s ease}
@@ -863,6 +865,11 @@ function normalizeDB(){
   if(!DB.tkJ2Sback){ /* la MARCA del contador vuelve a mostrarse como "J2S": fusionar "J2S / TICKET" → "J2S" */
     Object.values(DB.tasks||{}).forEach(d=>{ if(d&&d.prod&&d.prod.tickets)migrateProdTickets(d.prod.tickets); });
     DB.tkJ2Sback=true; }
+  if(!DB.mailHotMig){ /* "Mail boí" → "Mail hoteles" en tareas desde diciembre 2026 (anteriores se conservan) */
+    const isMailBoi=s=>/^\s*mail bo[ií]\s*$/i.test(String(s==null?'':s));
+    Object.entries(DB.tasks||{}).forEach(([ds,d])=>{ if(!d||ds<'2026-12-01')return; ['pase','tickets'].forEach(k=>{ (d[k]||[]).forEach(t=>{ if(t&&isMailBoi(t.txt))t.txt='Mail hoteles'; }); }); });
+    (DB.taskTrash||[]).forEach(t=>{ if(t&&t.fecha&&t.fecha>='2026-12-01'&&isMailBoi(t.txt))t.txt='Mail hoteles'; });
+    DB.mailHotMig=true; }
   if(!DB.catV1){
     [['Mapas','#0ea5e9'],['Documentos','#f59e0b'],['Webs','#3b82f6'],['Guías','#8b5cf6']].forEach(([n,c])=>ensureCat(n,c));
     (DB.packs||[]).forEach(p=>{ if(!DB.categories.some(c=>c.id===p.id)) DB.categories.push({id:p.id,name:p.name,color:p.color||'#3b82f6'}); });
@@ -1013,14 +1020,14 @@ function renderResumen(){ const el=document.getElementById('resumen'); if(!el)re
       else if(es.id==='descanso'||/descanso/i.test(es.name||'')) ddesc++;
       else if(es.id==='vacaciones'||/vacacion/i.test(es.name||'')) dvac++;
     }
-    const tk=DB.tasks[ds]; if(tk){ ['pase','tickets'].forEach(k=>(tk[k]||[]).forEach(x=>{ if(x.done){ hechas++; freq[x.txt]=(freq[x.txt]||0)+1; } }));
+    const tk=DB.tasks[ds]; if(tk){ ['pase','tickets'].forEach(k=>(tk[k]||[]).forEach(x=>{ if(x.done){ hechas++; const kk=metricAlias(x.txt); freq[kk]=(freq[kk]||0)+1; } }));
       if(tk.prod){ if(tk.prod.tickets)TK_MARCAS.forEach(mk=>tkMarca[mk]+=(tk.prod.tickets[mk]||0)); timeouts+=tk.prod.timeouts||0; }
     }
   }
   const tkTot=TK_MARCAS.reduce((s,mk)=>s+tkMarca[mk],0);
   const top=Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,10);
   // frecuencia GENERAL (todo el histórico, todos los meses)
-  const freqAll={}; Object.values(DB.tasks).forEach(tk=>['pase','tickets'].forEach(k=>(tk[k]||[]).forEach(x=>{ if(x.done)freqAll[x.txt]=(freqAll[x.txt]||0)+1; })));
+  const freqAll={}; Object.values(DB.tasks).forEach(tk=>['pase','tickets'].forEach(k=>(tk[k]||[]).forEach(x=>{ if(x.done){ const kk=metricAlias(x.txt); freqAll[kk]=(freqAll[kk]||0)+1; } })));
   const topAll=Object.entries(freqAll).sort((a,b)=>b[1]-a[1]).slice(0,10);
   const tile=(l,v,c)=>'<div class="tile" style="--tc:'+c+'"><div class="tv">'+v+'</div><div class="tl">'+l+'</div></div>';
   const barsHtml=(items,colFn)=>{ const mx=Math.max(1,...items.map(it=>it[1]||0));
@@ -1035,8 +1042,10 @@ function renderResumen(){ const el=document.getElementById('resumen'); if(!el)re
     tile('Tickets',tkTot,'#ec4899')+tile('Timeouts',timeouts,'#64748b')+'</div>'+
     '<div class="freq-h" style="cursor:default">Tickets por marca · este mes</div>'+
     barsHtml(TK_MARCAS.map(mk=>[mk,tkMarca[mk]||0]), n=>TKCOL[n]||'#64748b')+
-    (top.length?'<div class="freq-h" style="cursor:default">Tareas más hechas · este mes</div>'+barsHtml(top):'')+
-    (topAll.length?'<div class="freq-h" style="cursor:default">Tareas más hechas · general</div>'+barsHtml(topAll):'');
+    ((top.length||topAll.length)?'<div class="freq2">'+
+      (top.length?'<div><div class="freq-h" style="cursor:default">Tareas más hechas · este mes</div>'+barsHtml(top)+'</div>':'')+
+      (topAll.length?'<div><div class="freq-h" style="cursor:default">Tareas más hechas · general</div>'+barsHtml(topAll)+'</div>':'')+
+    '</div>':'');
 }
 function renderWeek(){
   const ref=parseISO(horRef); const dow=(ref.getDay()+6)%7; const mon=new Date(ref); mon.setDate(ref.getDate()-dow);
@@ -1476,8 +1485,10 @@ const PASE_OPCIONES=[
   'Tramitar booking','Panel Fraudes','Problemas a 3 días vista',
   'Report fin de semana','Preventivas urgentes','Pagos parciales',
   'Pagadas de más','Dispo','Sin bono','No shows',
-  'Mail boí','Mail Tossa','Entrada cercana','Rojos','Negros'
+  'Mail hoteles','Mail Tossa','Entrada cercana','Rojos','Negros'
 ];
+/* "Mail boí" se renombró a "Mail hoteles" (dic 2026+). La MÉTRICA los cuenta como lo mismo. */
+function metricAlias(t){ return /^\s*mail bo[ií]\s*$/i.test(String(t==null?'':t)) ? 'Mail hoteles' : t; }
 function renderPaseSelect(){ let h='<option value="">— Elegir tarea del pase —</option>';
   h+=PASE_OPCIONES.map(o=>'<option value="'+esc(o)+'">'+esc(o)+'</option>').join('');
   h+='<option value="__otro__">Otro (escribir)…</option>';
