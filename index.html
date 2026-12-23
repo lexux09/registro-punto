@@ -300,12 +300,13 @@ label.fld{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.
 .tb-drag:active{cursor:grabbing}
 .tb-card.tb-over{outline:2px dashed var(--red);outline-offset:2px}
 /* ===== producción del día ===== */
-.prod{display:flex;flex-direction:column;gap:8px;margin:4px 0 14px;padding:10px;border:1px solid var(--border2);border-radius:9px;background:rgba(128,128,128,.04)}
+.prod{display:flex;flex-direction:column;gap:8px;margin:4px 0 16px;padding:11px 12px;border:1px solid var(--border2);border-radius:10px;background:rgba(128,128,128,.04)}
+.prod-head{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);font-weight:600;margin-bottom:1px}
 .prod-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .prod-lbl{font-size:11px;font-weight:600;color:var(--text2);min-width:92px}
 .prod-marcas{display:flex;gap:8px;flex-wrap:wrap;flex:1}
-.prod-m{display:flex;align-items:center;gap:3px;border:1px solid var(--border);border-radius:7px;padding:2px 4px;background:var(--white)}
-.prod-mn{font-size:10px;font-weight:700;color:var(--text3);min-width:26px;text-align:center;white-space:nowrap;padding:0 3px}
+.prod-m{display:flex;align-items:center;gap:3px;border:1px solid var(--border);border-left:3px solid var(--mc,var(--border));border-radius:7px;padding:2px 4px;background:var(--white)}
+.prod-mn{font-size:10px;font-weight:700;color:var(--mc,var(--text3));min-width:26px;text-align:center;white-space:nowrap;padding:0 3px}
 .prod-to{display:flex;align-items:center;gap:3px}
 .prod-b{width:22px;height:22px;border:1px solid var(--border2);background:var(--white);color:var(--text);border-radius:5px;cursor:pointer;font-size:14px;line-height:1;padding:0}
 .prod-b:hover{border-color:var(--red);color:var(--red)}
@@ -320,18 +321,23 @@ label.fld{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.
 .sec-h{font-size:10px;text-transform:uppercase;letter-spacing:.07em;color:var(--text3);margin:14px 0 6px;cursor:pointer;user-select:none}
 .empty{color:var(--text3);font-size:12px;padding:8px 2px}
 /* ===== TAREAS ===== */
-.tk-col h3{font-size:12px;margin:0 0 8px;letter-spacing:.05em;text-transform:uppercase;color:var(--text2);display:flex;align-items:center;gap:8px}
-.tk-col h3 .cnt{font-size:10px;color:var(--text3);font-weight:400}
+.tk-pase{--tkc:#3b82f6}
+.tk-tickets{--tkc:#ec4899}
+.tk-col h3{font-size:12px;margin:0 0 9px;letter-spacing:.05em;text-transform:uppercase;color:var(--text2);display:flex;align-items:center;gap:8px;border-left:3px solid var(--tkc,var(--border2));padding-left:9px;line-height:1.3}
+.tk-col h3 .cnt{font-size:9.5px;color:var(--text3);font-weight:600;margin-left:auto;text-transform:none;letter-spacing:0}
 .add-row{display:flex;gap:6px;margin-bottom:10px}
 .add-row input,.add-row select{flex:1;min-width:0}
-.task{display:flex;align-items:flex-start;gap:8px;padding:7px 4px;border-bottom:1px solid var(--border)}
-.task:last-child{border-bottom:none}
-.task .drag{cursor:grab;color:var(--text3);font-size:12px;line-height:1.3;letter-spacing:-2px;user-select:none;padding:1px 1px 0;opacity:.5}
-.task:hover .drag{opacity:1}
+.task{display:flex;align-items:flex-start;gap:9px;padding:7px 7px;border-radius:8px;transition:background .1s}
+.task:hover{background:rgba(128,128,128,.07)}
+.task+.task{margin-top:1px}
+.task .drag{cursor:grab;color:var(--text3);font-size:12px;line-height:1.4;letter-spacing:-2px;user-select:none;padding:1px 1px 0;opacity:0}
+.task:hover .drag{opacity:.6}
 .task.dragover{box-shadow:inset 0 2px 0 var(--red)}
-.task .chk{width:18px;height:18px;flex-shrink:0;border:2px solid var(--border2);cursor:pointer;margin-top:1px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;background:var(--white)}
+.task .chk{width:19px;height:19px;flex-shrink:0;border:2px solid var(--border2);border-radius:6px;cursor:pointer;margin-top:1px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;background:var(--white);transition:background .1s,border-color .1s}
+.task .chk:hover{border-color:var(--ok)}
 .task.done .chk{background:var(--ok);border-color:var(--ok)}
 .task .tx{flex:1;font-size:13px;line-height:1.35;word-break:break-word}
+.task.done{opacity:.72}
 .task.done .tx{text-decoration:line-through;color:var(--text3)}
 .task .x{opacity:0;cursor:pointer;color:var(--text3);font-size:13px}
 .task:hover .x{opacity:1}.task .x:hover{color:var(--red)}
@@ -464,7 +470,7 @@ label.fld{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.
       <!-- Producción del día -->
       <div class="prod" id="prod-day"></div>
       <div class="tkwrap">
-        <div class="tk-col" style="margin-bottom:16px">
+        <div class="tk-col tk-pase" style="margin-bottom:16px">
           <h3>Pase de turno <span class="cnt" id="cnt-pase"></span></h3>
           <div class="add-row">
             <select id="sel-pase" onchange="paseSelChange()"></select>
@@ -473,7 +479,7 @@ label.fld{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.
           <input id="in-pase-otro" style="display:none;margin-bottom:10px" placeholder="Escribe la tarea…" onkeydown="if(event.key==='Enter')addPase()">
           <div id="list-pase"></div>
         </div>
-        <div class="tk-col">
+        <div class="tk-col tk-tickets">
           <h3>Tickets <span class="cnt" id="cnt-tickets"></span></h3>
           <div class="add-row">
             <select id="sel-ticket" onchange="ticketSelChange()"></select>
@@ -757,6 +763,7 @@ const HOR_SEED = [{"f":"2026-09-01","st":"descanso"},{"f":"2026-09-02","st":"tra
 const LS_KEY='baraujo_control_v2';
 let DB={ meta:{user:'baraujo',name:'Bruno'}, sched:{}, templates:[], estados:[], idiomasPool:[], notes:[], tasks:{}, tags:{}, taskTrash:[], ticketOptions:[], links:[], packs:[], categories:[], noteCats:[], tablon:[] };
 const TK_MARCAS=['ESQ','BUC','AMI','J2S'];
+const TK_COLORS={ESQ:'#3b82f6',BUC:'#10b981',AMI:'#f59e0b',J2S:'#ec4899'};
 function emptyProd(){ const t={}; TK_MARCAS.forEach(m=>t[m]=0); return {tickets:t, timeouts:0}; }
 function migrateProdTickets(t){ if(t&&('J2S / TICKET' in t)){ t['J2S']=(t['J2S']||0)+(t['J2S / TICKET']||0); delete t['J2S / TICKET']; } return t; }
 function dayProd(ds){ const d=dayObj(ds); if(!d.prod)d.prod=emptyProd(); if(!d.prod.tickets)d.prod.tickets={}; migrateProdTickets(d.prod.tickets); TK_MARCAS.forEach(m=>{ if(typeof d.prod.tickets[m]!=='number')d.prod.tickets[m]=0; }); if(typeof d.prod.timeouts!=='number')d.prod.timeouts=0; return d.prod; }
@@ -1034,7 +1041,7 @@ function renderResumen(){ const el=document.getElementById('resumen'); if(!el)re
   const tile=(l,v,c)=>'<div class="tile" style="--tc:'+c+'"><div class="tv">'+v+'</div><div class="tl">'+l+'</div></div>';
   const barsHtml=(items,colFn)=>{ const mx=Math.max(1,...items.map(it=>it[1]||0));
     return '<div class="bars">'+items.map(([n,c],i)=>'<div class="bar-row" title="'+esc(n)+' · '+c+'"><span class="bar-lbl">'+esc(n)+'</span><span class="bar-track"><span class="bar-fill" style="width:'+Math.round((c||0)/mx*100)+'%'+(colFn?';background:'+colFn(n,i):'')+'"></span></span><b class="bar-val">'+c+'</b></div>').join('')+'</div>'; };
-  const TKCOL={ESQ:'#3b82f6',BUC:'#10b981',AMI:'#f59e0b',J2S:'#ec4899'};
+  const TKCOL=TK_COLORS;
   const mesLbl=MONL[m].charAt(0).toUpperCase()+MONL[m].slice(1)+' '+y;
   const lab=document.getElementById('res-label'); if(lab)lab.textContent=mesLbl;
   el.innerHTML='<div class="stats">'+
@@ -1875,8 +1882,9 @@ function tbDrop(e,id){ e.preventDefault(); if(tbDrag==null||tbDrag===id){ tbDrag
 
 /* ===== PRODUCCIÓN DEL DÍA (tickets por marca + timeouts) ===== */
 function renderProd(){ const box=document.getElementById('prod-day'); if(!box)return; const p=dayProd(selDate); const tot=prodTicketsTotal(p);
-  box.innerHTML='<div class="prod-row"><span class="prod-lbl">Tickets hechos</span><div class="prod-marcas">'+
-    TK_MARCAS.map(m=>'<div class="prod-m"><span class="prod-mn">'+esc(m)+'</span><button class="prod-b" onclick="prodTk(\''+m+'\',-1)">−</button><input type="number" min="0" inputmode="numeric" class="prod-v" id="prod-'+m+'" value="'+p.tickets[m]+'" onchange="prodSetTk(\''+m+'\',this.value)" onfocus="this.select()"><button class="prod-b" onclick="prodTk(\''+m+'\',1)">+</button></div>').join('')+
+  box.innerHTML='<div class="prod-head">Producción del día</div>'+
+    '<div class="prod-row"><span class="prod-lbl">Tickets hechos</span><div class="prod-marcas">'+
+    TK_MARCAS.map(m=>'<div class="prod-m" style="--mc:'+(TK_COLORS[m]||'#64748b')+'"><span class="prod-mn">'+esc(m)+'</span><button class="prod-b" onclick="prodTk(\''+m+'\',-1)">−</button><input type="number" min="0" inputmode="numeric" class="prod-v" id="prod-'+m+'" value="'+p.tickets[m]+'" onchange="prodSetTk(\''+m+'\',this.value)" onfocus="this.select()"><button class="prod-b" onclick="prodTk(\''+m+'\',1)">+</button></div>').join('')+
     '</div><span class="prod-tot">Total: <b id="prod-tk-tot">'+tot+'</b></span></div>'+
     '<div class="prod-row"><span class="prod-lbl">Timeouts hechos</span><div class="prod-to"><button class="prod-b" onclick="prodTo(-1)">−</button><input type="number" min="0" inputmode="numeric" class="prod-v" id="prod-to" value="'+p.timeouts+'" onchange="prodSetTo(this.value)" onfocus="this.select()"><button class="prod-b" onclick="prodTo(1)">+</button></div></div>'; }
 function prodVal(v){ const n=parseInt(v,10); return isNaN(n)||n<0?0:n; }
