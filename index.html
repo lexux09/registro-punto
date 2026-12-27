@@ -388,7 +388,8 @@ label.fld{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.
   <div class="lbox">
     <h1>BRUNO</h1>
     <div class="sub">Control Diario · acceso</div>
-    <input type="password" id="lock-pass" inputmode="numeric" placeholder="Contraseña" onkeydown="if(event.key==='Enter')tryUnlock()">
+    <input type="email" id="lock-email" autocomplete="username" placeholder="Correo" style="text-align:center;letter-spacing:normal;font-size:14px;margin-bottom:8px" onkeydown="if(event.key==='Enter')tryUnlock()">
+    <input type="password" id="lock-pass" autocomplete="current-password" placeholder="Contraseña" style="letter-spacing:normal;font-size:14px" onkeydown="if(event.key==='Enter')tryUnlock()">
     <div class="err" id="lock-err"></div>
     <button class="btn btn-red" style="width:100%;justify-content:center" onclick="tryUnlock()">Entrar</button>
   </div>
@@ -939,9 +940,9 @@ function saveDB(){ try{ localStorage.setItem(LS_KEY,JSON.stringify(DB)); dirtyFi
 /* ===== Sincronización con Supabase (misma base que registro-punto: tabla "almacen" clave/valor) ===== */
 const SB_URL="https://qpoqmpauqcnpinuawdxt.supabase.co";
 const SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFwb3FtcGF1cWNucGludWF3ZHh0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODMwMTEyMzMsImV4cCI6MjA5ODU4NzIzM30.JQDhGSQQfw1uVNyUyKgYKMGLkN8fxrQ141TfkiD4IqE";
-let sb=null; try{ if(location.hash!=='#nosync') sb=window.supabase&&window.supabase.createClient(SB_URL,SB_KEY); }catch(e){ console.warn('Supabase init',e); }
+let sb=null; try{ if(location.hash!=='#nosync') sb=window.supabase&&window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:'baraujo_auth'}}); }catch(e){ console.warn('Supabase init',e); }
 const DEVICE=(()=>{ let d; try{ d=localStorage.getItem('baraujo_dev'); if(!d){ d=Math.random().toString(36).slice(2); localStorage.setItem('baraujo_dev',d);} }catch(e){ d=Math.random().toString(36).slice(2); } return d; })();
-let syncTimer=null, lastKnownTs=0, syncPoll=null;
+let syncTimer=null, lastKnownTs=0, syncPoll=null, hasSession=false;
 function setSyncStatus(s){ const el=document.getElementById('sync-st'); if(!el)return;
   const txt={local:'Local',cargando:'Cargando…',guardando:'Sincronizando…',ok:'Sincronizado',err:'Sin conexión',conflicto:'Otra versión — recargar'};
   el.textContent=txt[s]||'Local';
@@ -949,12 +950,12 @@ function setSyncStatus(s){ const el=document.getElementById('sync-st'); if(!el)r
   el.style.cursor = s==='conflicto'?'pointer':'default'; el.style.fontWeight = s==='conflicto'?'700':'400';
   el.onclick = s==='conflicto'?syncReload:null; }
 function pullDB(data){ DB=data.valor; normalizeDB(); lastKnownTs=(DB.meta&&DB.meta.updatedAt)||0; try{localStorage.setItem(LS_KEY,JSON.stringify(DB));}catch(e){} renderAll(); }
-function syncPush(){ if(!sb)return; clearTimeout(syncTimer); setSyncStatus('guardando');
+function syncPush(){ if(!sb||!hasSession)return; clearTimeout(syncTimer); setSyncStatus('guardando');
   syncTimer=setTimeout(async()=>{ try{
     DB.meta=DB.meta||{}; DB.meta.updatedAt=Date.now(); DB.meta.updatedBy=DEVICE; lastKnownTs=DB.meta.updatedAt;
     const {error}=await sb.from('almacen').upsert({clave:LS_KEY,valor:DB}); if(error)throw error; setSyncStatus('ok');
   }catch(e){ console.warn('Supabase push',e); setSyncStatus('err'); } },700); }
-async function syncInit(){ if(!sb){ setSyncStatus('local'); return; } setSyncStatus('cargando');
+async function syncInit(){ if(!sb){ setSyncStatus('local'); return; } hasSession=true; setSyncStatus('cargando');
   try{
     const {data,error}=await sb.from('almacen').select('valor').eq('clave',LS_KEY).maybeSingle(); if(error)throw error;
     if(data&&data.valor){ pullDB(data); }                       // SIEMPRE gana la web
@@ -1620,13 +1621,34 @@ let toastT=null;
 function toast(m){ const el=document.getElementById('toast'); el.textContent=m; el.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('show'),2200); }
 
 /* ===== acceso ===== */
-const ACCESS_PASS='6135';
-function tryUnlock(){ const v=(document.getElementById('lock-pass').value||'').trim();
-  if(v===ACCESS_PASS){ document.getElementById('lock').style.display='none'; try{ sessionStorage.setItem('baraujo_ok','1'); }catch(e){} }
-  else { document.getElementById('lock-err').textContent='Contraseña incorrecta'; document.getElementById('lock-pass').value=''; document.getElementById('lock-pass').focus(); } }
-function initLock(){ let ok=false; try{ ok=sessionStorage.getItem('baraujo_ok')==='1'; }catch(e){}
+/* Login real contra Supabase Auth (correo + contraseña). Sin sesión no se accede a la base de datos. */
+async function tryUnlock(){
+  const err=document.getElementById('lock-err');
+  const email=(document.getElementById('lock-email').value||'').trim();
+  const pass=document.getElementById('lock-pass').value||'';
+  err.textContent='';
+  if(!sb){ document.getElementById('lock').style.display='none'; setSyncStatus('local'); return; }
+  if(!email||!pass){ err.textContent='Escribe correo y contraseña'; return; }
+  try{
+    const {error}=await sb.auth.signInWithPassword({email,password:pass});
+    if(error) throw error;
+  }catch(e){
+    err.textContent=(e&&/invalid/i.test(e.message||''))?'Correo o contraseña incorrectos':'No se pudo conectar. Inténtalo de nuevo.';
+    document.getElementById('lock-pass').value='';
+    return;
+  }
+  document.getElementById('lock-pass').value='';
+  document.getElementById('lock').style.display='none';
+  syncInit();
+}
+async function logout(){ try{ if(sb) await sb.auth.signOut(); }catch(e){} location.reload(); }
+async function initLock(){
   const el=document.getElementById('lock');
-  if(ok){ el.style.display='none'; } else { const p=document.getElementById('lock-pass'); if(p)setTimeout(()=>p.focus(),50); } }
+  if(!sb){ el.style.display='none'; return; }            // modo local / #nosync: sin login
+  let session=null;
+  try{ const {data}=await sb.auth.getSession(); session=data&&data.session; }catch(e){}
+  if(session){ el.style.display='none'; syncInit(); }
+  else { const p=document.getElementById('lock-email'); if(p)setTimeout(()=>p.focus(),50); } }
 
 /* ===== Botones de enlaces (categorías con color/mezcla) ===== */
 let pressT=null, pressLong=false;
@@ -1895,7 +1917,7 @@ function prodSetTo(v){ const p=dayProd(selDate); p.timeouts=prodVal(v); saveDB()
 
 /* ===== init ===== */
 function renderAll(){ renderHor(); renderNotes(); renderPaseSelect(); renderTicketSelect(); renderTasks(); renderLinks(); renderTablon(); renderProd(); }
-initLock(); loadTheme(); loadDB(); renderAll(); askNotif(); scheduleDescanso(); syncInit();
+loadTheme(); loadDB(); renderAll(); askNotif(); scheduleDescanso(); initLock();
 /* Los pop-ups NO se cierran al clicar fuera: solo con el botón Cerrar / ×. */
 /* Apilado: el último pop-up abierto queda SIEMPRE encima (y por debajo del toast). */
 (function(){ let order=[];
